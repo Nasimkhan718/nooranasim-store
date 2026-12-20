@@ -543,6 +543,8 @@ body.receipt-mode .grid input,body.receipt-mode .grid select{border-radius:7px!i
 </section>
 <section class="panel hide" id="ledgerPanel">
 <h2>د حساب کتابچه</h2>
+<div id="nnTripsNav" class="actions no-print"><button type="button" id="nnTripsToggle" class="nn-ok" onclick="nnTripsToggle()">✈ سفرونه</button></div>
+<div id="nnTripsPanel" class="panel hide no-print"></div>
 <div class="actions"><button type="button" id="sideCustomer" onclick="setLedgerSide('customer')">خلګ زموږ قرضداره دي</button><button type="button" id="sideSupplier" class="secondary" onclick="setLedgerSide('supplier')">موږ د خلګو قرضداره یو</button></div>
 <div class="actions currency-categories"><button type="button" id="catAFN" onclick="setLedgerCurrency('AFN')">افغاني</button><button type="button" id="catPKR" class="secondary" onclick="setLedgerCurrency('PKR')">کالدارې</button><button type="button" id="catUSD" class="secondary" onclick="setLedgerCurrency('USD')">ډالر</button></div>
 <div class="actions no-print" style="margin:6px 0"><button type="button" id="tiedToggle" onclick="toggleTied()" style="flex:1;min-width:150px;background:#7a4f10">📌 زما او نوراحمد پیسې بندي (ډالر)</button><button type="button" id="wdToggle" onclick="toggleWd()" style="flex:1;min-width:150px;background:#0b6b52">💸 ورداشت، کال حساب، زکات</button><button type="button" class="gold" id="ledgerPdfBtn" onclick="shareFullLedgerPDF()" style="flex:1;min-width:150px">📄 ټوله د حساب کتابچه PDF — استول</button></div>
@@ -702,7 +704,7 @@ function newDoc(){ editingDocKey=null;$('customer').value='';$('received').value
 // د ټولو اپلیکیشن معلومات په یوه بیک‌اپ فایل کې خوندي کول؛ اصلي معلومات نه حذفوي.
 async function backupAllData(){
   try{
-    const payload={app:'NoorNasimAutoGlass',backupVersion:1,createdAt:new Date().toISOString(),docs:JSON.parse(localStorage.getItem('mirrorDocs')||'[]'),pendingLedgerReceipts:JSON.parse(localStorage.getItem('NN_PENDING_LEDGER_RECEIPTS')||'[]'),ledger:ledgerData(),deletedPartyIds:getDeletedPartyIds(),inventory:stockData(),tiedMoney:(typeof tiedData==='function'?tiedData():null),withdrawals:JSON.parse(localStorage.getItem('NN_WITHDRAW_V1')||'null')};
+    const payload={app:'NoorNasimAutoGlass',backupVersion:1,createdAt:new Date().toISOString(),docs:JSON.parse(localStorage.getItem('mirrorDocs')||'[]'),pendingLedgerReceipts:JSON.parse(localStorage.getItem('NN_PENDING_LEDGER_RECEIPTS')||'[]'),ledger:ledgerData(),deletedPartyIds:getDeletedPartyIds(),inventory:stockData(),tiedMoney:(typeof tiedData==='function'?tiedData():null),withdrawals:JSON.parse(localStorage.getItem('NN_WITHDRAW_V1')||'null'),trips:window.NN_TRIPS_BACKUP?window.NN_TRIPS_BACKUP():null};
     const textData=JSON.stringify(payload,null,2);
     const blob=new Blob([textData],{type:'application/json'});
     // که براوزر د فایل د خوندي کولو ملاتړ کوي، کاروونکی کولای شي هماغه پخوانی فایل انتخاب او بدل یې کړي.
@@ -734,7 +736,7 @@ function restoreAllData(){
       // ډیلیټ شوي حسابونه او د هغو ټولې معاملې له بیک‌اپ څخه هم بېرته نه راګرځي.
       parties=parties.filter(p=>!deletedIds.has(p.id));transactions=transactions.filter(t=>!deletedIds.has(t.partyId));
       localStorage.setItem('mirrorDocs',JSON.stringify(docs));localStorage.setItem(DELETED_PARTIES_KEY,JSON.stringify([...deletedIds]));ledgerSave({parties,transactions});try{if(incoming.withdrawals&&Array.isArray(incoming.withdrawals.entries)){let w;try{w=JSON.parse(localStorage.getItem('NN_WITHDRAW_V1')||'{"entries":[]}')}catch(e){w={entries:[]}}const ids=new Set((w.entries||[]).map(x=>x.id));incoming.withdrawals.entries.forEach(x=>{if(x&&!ids.has(x.id))w.entries.push(x)});localStorage.setItem('NN_WITHDRAW_V1',JSON.stringify(w))}}catch(e){}if(incoming.inventory&&Array.isArray(incoming.inventory.categories)){const cur=stockData();const cats=[...cur.categories];for(const c of incoming.inventory.categories){const i=cats.findIndex(x=>x.id===c.id);if(i<0)cats.push(c);else cats[i]=c;}stockSave({categories:cats});}
-      try{if(incoming.tiedMoney&&Array.isArray(incoming.tiedMoney.items)){const ct=tiedData(),items=[...ct.items];for(const it of incoming.tiedMoney.items){const k=items.findIndex(x=>x.id===it.id);if(k<0)items.push(it)}tiedSave({items,includeInTotal:ct.includeInTotal||!!incoming.tiedMoney.includeInTotal})}}catch(e){}alert('بریالی شو! د بیلونو، رسیدونو او د حساب کتابچې معلومات بېرته داخل شول.');
+      try{if(incoming.tiedMoney&&Array.isArray(incoming.tiedMoney.items)){const ct=tiedData(),items=[...ct.items];for(const it of incoming.tiedMoney.items){const k=items.findIndex(x=>x.id===it.id);if(k<0)items.push(it)}tiedSave({items,includeInTotal:ct.includeInTotal||!!incoming.tiedMoney.includeInTotal})}}catch(e){}if(window.NN_TRIPS_RESTORE)window.NN_TRIPS_RESTORE(incoming.trips);alert('بریالی شو! د بیلونو، رسیدونو او د حساب کتابچې معلومات بېرته داخل شول.');
       if(!$('ledgerPanel').classList.contains('hide'))renderLedger();if(!$('savedPanel').classList.contains('hide'))showSaved();
     }catch(e){alert('دا د نوراحمد او نسیم احمد د سیستم سم بیک‌اپ فایل نه دی، یا خراب شوی دی. اصلي حسابونه مو بدل نه شول.')}};
     r.readAsText(file);
@@ -2322,7 +2324,7 @@ function clearStockSearch(){const input=document.getElementById('stockSearchInpu
 'use strict';
 var CFG={apiKey:"AIzaSyCyAcomAb4kgrbAjxBKvjUZKxQZGwSTM44",authDomain:"noor-nasim-store-13e59.firebaseapp.com",projectId:"noor-nasim-store-13e59",storageBucket:"noor-nasim-store-13e59.firebasestorage.app",messagingSenderId:"352426858518",appId:"1:352426858518:web:781a788618c4a1e3c13d37"};
 var SDK='https://www.gstatic.com/firebasejs/10.12.2/';
-var KEYS=['NoorNasimStockV1','mirrorDocs','mirrorLedgerV1','mirrorDeletedPartyIdsV1','NN_NOTES_CATEGORIES_V1','NN_PERSISTENT_NEXT_DOC_NUMBERS_V4','NN_EXCHANGE_RATES','NN_PENDING_LEDGER_RECEIPTS','NN_TIED_MONEY_V1','NN_WITHDRAW_V1','NN_MEDIA_INDEX_V1','NN_RENT_V1','NN_EXPENSES_V1','NN_ORDERS_V1'];
+var KEYS=['NoorNasimStockV1','mirrorDocs','mirrorLedgerV1','mirrorDeletedPartyIdsV1','NN_NOTES_CATEGORIES_V1','NN_PERSISTENT_NEXT_DOC_NUMBERS_V4','NN_EXCHANGE_RATES','NN_PENDING_LEDGER_RECEIPTS','NN_TIED_MONEY_V1','NN_WITHDRAW_V1','NN_MEDIA_INDEX_V1','NN_RENT_V1','NN_EXPENSES_V1','NN_ORDERS_V1','NN_TRIPS_V1'];
 var CHUNK=200000,DIRTY_K='NN_SYNC_DIRTY_V1',DEV_K='NN_SYNC_DEVICE_V1',ONCE_K='NN_SYNC_LOGGED_ONCE_V1';
 var LS=window.localStorage,origSet=Storage.prototype.setItem,origGet=Storage.prototype.getItem,origRem=Storage.prototype.removeItem;
 function $(id){return document.getElementById(id)}
@@ -2405,6 +2407,7 @@ function softRefresh(){try{
   if($('inventoryPanel')&&!$('inventoryPanel').classList.contains('hide')&&window.renderStock)window.renderStock();
   if(window.renderTied)window.renderTied();
   if(window.renderWd)window.renderWd();
+  if(window.NN_TRIPS_REFRESH)window.NN_TRIPS_REFRESH();
 }catch(e){console.error(e)}}
 function kvq(){try{return kv.where(window.firebase.firestore.FieldPath.documentId(),'<','zmedia')}catch(e){return kv}}
 function startLive(){
@@ -3016,7 +3019,7 @@ function openMedia(owner,kind){
 function renderModal(){
   if(!cur)return;var o=cur.owner,k=cur.kind,body=$('nnMediaBody');if(!body)return;
   var items=listFor(o.t,o.id,k);
-  var title=(k==='audio'?'🎙 د خبرو غږونه':'📷 د بیلونو عکسونه')+' — '+E(o.name||'');
+  var title=(k==='audio'?'🎙 د خبرو غږونه':o.t==='trip'?'📷 د سفر عکسونه':'📷 د بیلونو عکسونه')+' — '+E(o.name||'');
   var h='<h3>'+title+'</h3>';
   if(!VIEW){
     if(k==='audio'){h+='<div class="actions nn-edit" style="margin:0 0 8px"><button type="button" id="nnRecBtn" class="gold nn-ok">🎙 ریکارډ پیل کړئ</button><span id="nnRecTime" class="nn-rec-time"></span></div><div class="muted nn-edit">د ثبت وروسته غږ په اتومات ډول ټولو وسایلو (ستاسو د ورور ټيليفون ته هم) ځي. اوږد وخت ۱۰ دقیقې.</div>'}
@@ -3160,7 +3163,7 @@ function decorateStock(){
   });
 }
 var pend=false;
-function refresh(){if(pend)return;pend=true;requestAnimationFrame(function(){pend=false;try{decorateLedger();decorateStock();if(cur&&!(rec&&rec.state!=='inactive')){var au=document.querySelectorAll('#nnMediaBody audio'),playing=false;au.forEach(function(a){if(!a.paused)playing=true});if(!playing)renderModal()}}catch(e){console.error(e)}})}
+function refresh(){if(pend)return;pend=true;requestAnimationFrame(function(){pend=false;try{decorateLedger();decorateStock();if(window.NN_TRIPS_MEDIA_REFRESH)window.NN_TRIPS_MEDIA_REFRESH();if(cur&&!(rec&&rec.state!=='inactive')){var au=document.querySelectorAll('#nnMediaBody audio'),playing=false;au.forEach(function(a){if(!a.paused)playing=true});if(!playing)renderModal()}}catch(e){console.error(e)}})}
 function watch(id){var el=$(id);if(!el)return;new MutationObserver(function(){refresh()}).observe(el,{childList:true,subtree:true})}
 watch('partyList');watch('stockCategoryList');
 refresh();setTimeout(flushPending,4000);
@@ -3415,9 +3418,9 @@ function fin(d,r){d=ld();d.orders.push(r);sv(d);R()}
 function rec(){return new Promise(function(res){if(!window.MediaRecorder||!navigator.mediaDevices){alert('غږ ثبتول نه ملاتړ کیږي.');return res(null)}navigator.mediaDevices.getUserMedia({audio:true}).then(function(s){var m=new MediaRecorder(s),ch=[];m.ondataavailable=function(e){ch.push(e.data)};m.onstop=function(){s.getTracks().forEach(function(t){t.stop()});res(new Blob(ch,{type:m.mimeType||'audio/webm'}))};m.start();alert('ریکارډ روان دی. د درولو لپاره OK ووهئ.');m.stop()}).catch(function(){alert('مایکروفون اجازه نشته.');res(null)})})}
 })();
 </script>
-<div id="nnBuild" class="no-print" style="text-align:center;font-size:12px;color:#687482;padding:6px">نسخه 10</div>
+<div id="nnBuild" class="no-print" style="text-align:center;font-size:12px;color:#687482;padding:6px">نسخه 12</div>
 <script id="nn-build">
-(function(){try{var B='v10';if(localStorage.getItem('NN_BUILD')===B)return;localStorage.setItem('NN_BUILD',B);var p=[];if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister()}))}));if(window.caches)p.push(caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))}));Promise.all(p).then(function(){location.reload()}).catch(function(){})}catch(e){}})();
+(function(){try{var B='v12';if(localStorage.getItem('NN_BUILD')===B)return;localStorage.setItem('NN_BUILD',B);var p=[];if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister()}))}));if(window.caches)p.push(caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))}));Promise.all(p).then(function(){location.reload()}).catch(function(){})}catch(e){}})();
 </script>
 <script id="nn-mem">
 (function(){var f=document.getElementById('nnBuild');if(!f)return;var b=document.createElement('button');b.textContent='💾 حافظه وګوره';b.style.cssText='margin-inline-start:10px;background:#ffe600;color:#111;font-weight:800;border:2px solid #c9b300;border-radius:8px;padding:4px 10px';
@@ -3444,4 +3447,187 @@ window.renderLedger=function(){old.apply(this,arguments);var list=document.getEl
 try{renderLedger()}catch(e){}
 })();
 </script>
+<style id="nn-trips-style">
+#ledgerPanel.nn-trips-open > :not(h2):not(#nnTripsNav):not(#nnTripsPanel){display:none!important}
+#nnTripsPanel{margin:10px 0 0;border:2px solid #b68a36;background:#fffdf7}
+#nnTripsPanel h3{margin:0 0 10px;color:#173b5c}
+#nnTripsPanel h4{margin:12px 0 8px;color:#173b5c}
+#nnTripsPanel .nn-trip-card{padding:12px;margin:9px 0;border:1px solid #d9dee5;border-radius:10px;background:white;overflow-wrap:anywhere}
+#nnTripsPanel .nn-trip-total{margin:9px 0;background:#eef6ff;border:1px solid #b8cddd;border-radius:8px;padding:8px;color:#173b5c;font-weight:700}
+#nnTripsPanel .nn-trip-line{padding:10px 0;border-bottom:1px dashed #d9dee5;overflow-wrap:anywhere}
+#nnTripsPanel .nn-trip-line:last-child{border-bottom:0}
+#nnTripsPanel label{font-weight:700}
+#nnTripsPanel textarea{min-height:65px;resize:vertical}
+#nnTripsPanel .nn-trip-danger{background:#a93226}
+#nnTripsPanel .nn-trip-date{color:#687482;font-size:13px}
+#nnTripsPanel .nn-trip-title{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#nnTripsPanel .nn-trip-title h3{margin:0}
+#nnTripsPanel .nn-trip-actions{margin-top:8px}
+#nnTripsPanel .nn-trip-actions button{padding:8px 10px;font-size:14px}
+#nnTripsToggle{width:100%;background:#174f82;font-weight:800}
+#ledgerPanel.nn-trips-open #nnTripsToggle{background:#b68a36}
+</style>
+<script id="nn-trips">
+(function(){
+  'use strict';
+  const KEY='NN_TRIPS_V1', G=id=>document.getElementById(id);
+  const currencyNames={AFN:'افغانۍ',USD:'ډالر',PKR:'کالدارې',IRT:'ایراني تومان',IRR:'ایراني ریال',CNY:'چینایي یوان',EUR:'یورو'};
+  let selected=null, expenseEdit=null, tripEdit=false, renderedData=null;
+  const readOnly=()=>window.NN_VIEW_ONLY===true;
+  const uid=()=> 'tr'+Date.now().toString(36)+Math.random().toString(36).slice(2,12);
+  const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+  function load(){
+    try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&Array.isArray(d.trips))return d}catch(e){}
+    return {trips:[]};
+  }
+  function save(d){
+    if(readOnly())return false;
+    try{localStorage.setItem(KEY,JSON.stringify(d));return true}
+    catch(e){alert('د سفر حساب خوندي نه شو. په موبایل کې خالي ځای وګورئ.');return false}
+  }
+  function find(d,id){return d.trips.find(t=>t.id===id&&!t.deleted)}
+  function dateLabel(v){if(!v)return '';try{return solar(new Date(v+'T12:00:00'))+' — '+v}catch(e){return v}}
+  function options(value){return Object.keys(currencyNames).map(c=>'<option value="'+c+'"'+(c===value?' selected':'')+'>'+currencyNames[c]+' ('+c+')</option>').join('')}
+  function totals(t){
+    const groups={};
+    (t.expenses||[]).forEach(e=>{const amount=Number(e.amount);if(Number.isFinite(amount))groups[e.currency]=(groups[e.currency]||0)+amount});
+    const keys=Object.keys(groups);
+    return keys.length?keys.map(c=>'<div class="sum"><span>'+esc(currencyNames[c]||c)+'</span><strong>'+fmt(groups[c])+' '+esc(c)+'</strong></div>').join(''):'<div class="muted">تر اوسه مصرف نه دی ثبت شوی.</div>';
+  }
+  const panel=G('nnTripsPanel'), ledger=G('ledgerPanel'), toggle=G('nnTripsToggle');
+  function btn(title,fn,extra,viewAllowed){
+    const b=document.createElement('button');b.type='button';b.textContent=title;b.className=(extra||'secondary')+(viewAllowed?' nn-ok':'');b.onclick=fn;return b;
+  }
+  function mediaButtons(target,t){
+    const api=window.NN_MEDIA_API;if(!api)return;
+    ['photo','audio'].forEach(kind=>{
+      const b=btn(kind==='photo'?'📷 عکسونه':'🎙 غږ ریکارډ',()=>api.open({t:'trip',id:t.id,name:t.name},kind),'secondary',true);
+      b.dataset.tripMedia=t.id;b.dataset.kind=kind;target.appendChild(b);
+    });refreshBadges();
+  }
+  function refreshBadges(){
+    const api=window.NN_MEDIA_API;if(!api)return;
+    panel.querySelectorAll('[data-trip-media]').forEach(b=>{
+      const n=api.list('trip',b.dataset.tripMedia,b.dataset.kind).length;
+      const title=(b.dataset.kind==='photo'?'📷 عکسونه':'🎙 غږ ریکارډ')+(n?' ('+n+')':'');
+      if(b.textContent!==title)b.textContent=title;
+    });
+  }
+  function render(){
+    if(panel.classList.contains('hide'))return;
+    const data=load();renderedData=JSON.stringify(data);
+    const t=find(data,selected);
+    if(!t){selected=null;expenseEdit=null;tripEdit=false;renderList(data);return}
+    renderDetail(t);
+  }
+  function renderList(data){
+    panel.innerHTML='<div class="nn-trip-title"><h3>✈ د سفرونو حسابونه</h3><div id="nnTripTop"></div></div><p class="muted">د سفر مصرفونه له ټولیز حساب څخه جلا دي.</p>'+
+      (readOnly()?'':'<div class="nn-trip-card"><h4>نوی سفر جوړ کړئ</h4><form id="nnTripNew"><div class="grid"><div><label for="nnTripName">د سفر نوم</label><input id="nnTripName" required placeholder="مثلاً د ایران سفر"></div><div><label for="nnTripDate">د سفر نېټه</label><input id="nnTripDate" type="date" required value="'+today()+'"></div></div><div class="actions"><button type="submit">+ سفر جوړول</button></div></form></div>')+
+      '<div id="nnTripList"></div>';
+    G('nnTripTop').appendChild(btn('بېرته',close,'secondary',true));
+    const form=G('nnTripNew');if(form)form.onsubmit=e=>{
+      e.preventDefault();if(readOnly())return;
+      const name=G('nnTripName').value.trim(),date=G('nnTripDate').value;
+      if(!name||!date){alert('د سفر نوم او نېټه ولیکئ.');return}
+      const d=load(), t={id:uid(),name,date,expenses:[],updatedAt:Date.now()};
+      d.trips.push(t);if(save(d)){selected=t.id;render()}
+    };
+    const list=G('nnTripList'), trips=data.trips.filter(t=>!t.deleted).slice().reverse();
+    if(!trips.length){list.innerHTML='<p class="muted">تر اوسه کوم سفر نه دی ثبت شوی.</p>';return}
+    trips.forEach(t=>{
+      const card=document.createElement('div');card.className='nn-trip-card';
+      card.innerHTML='<div class="nn-trip-title"><b>'+esc(t.name)+'</b></div><div class="nn-trip-date">'+esc(dateLabel(t.date))+'</div><div class="nn-trip-total">'+totals(t)+'</div>';
+      const actions=document.createElement('div');actions.className='actions nn-trip-actions';
+      actions.appendChild(btn('حساب خلاص کړئ',()=>{selected=t.id;expenseEdit=null;tripEdit=false;render()},'gold',true));
+      mediaButtons(actions,t);card.appendChild(actions);list.appendChild(card);
+    });refreshBadges();
+  }
+  function renderDetail(t){
+    panel.innerHTML='<div class="nn-trip-title"><h3>'+esc(t.name)+'</h3><div id="nnTripTop"></div></div><div class="nn-trip-date">'+esc(dateLabel(t.date))+'</div>'+
+      '<div id="nnTripMeta" class="actions nn-trip-actions"></div><div id="nnTripRename"></div><div class="nn-trip-total"><b>د دې سفر ټول مصرف</b>'+totals(t)+'</div>'+
+      (readOnly()?'':'<div class="nn-trip-card"><h4 id="nnTripExpenseHeading">'+(expenseEdit?'مصرف بدل کړئ':'نوی مصرف ثبت کړئ')+'</h4><form id="nnTripExpenseForm"><div class="grid"><div><label for="nnTripExpDate">د مصرف نېټه</label><input type="date" id="nnTripExpDate" required></div><div><label for="nnTripExpAmount">مبلغ</label><input type="number" min="0.01" step="any" inputmode="decimal" id="nnTripExpAmount" required placeholder="0"></div><div><label for="nnTripExpCurrency">د پیسو ډول</label><select id="nnTripExpCurrency">'+options('AFN')+'</select></div><div><label for="nnTripExpReason">د مصرف تفصیل</label><input id="nnTripExpReason" required placeholder="مثلاً هوټل، ټکټ، خوراک"></div></div><div class="actions"><button type="submit" class="gold">مصرف ثبت کړئ</button><button type="button" id="nnTripCancelExpense" class="secondary hide">لغوه</button></div></form></div>')+
+      '<h4>ثبت شوي مصرفونه</h4><div id="nnTripExpenses"></div><div class="actions nn-trip-actions" id="nnTripMedia"></div>';
+    G('nnTripTop').appendChild(btn('← ټول سفرونه',()=>{selected=null;expenseEdit=null;tripEdit=false;render()},'secondary',true));
+    const meta=G('nnTripMeta');
+    if(!readOnly()){
+      meta.appendChild(btn('نوم / نېټه بدل کړئ',()=>{tripEdit=!tripEdit;showTripEdit(t)},'secondary'));
+      meta.appendChild(btn('سفر حذف کړئ',()=>removeTrip(t),'nn-trip-danger'));
+      showTripEdit(t);
+      const ex=(t.expenses||[]).find(e=>e.id===expenseEdit);
+      G('nnTripExpDate').value=ex?ex.date:today();
+      G('nnTripExpAmount').value=ex?ex.amount:'';
+      G('nnTripExpCurrency').value=ex?ex.currency:'AFN';
+      G('nnTripExpReason').value=ex?ex.reason:'';
+      G('nnTripCancelExpense').classList.toggle('hide',!ex);
+      G('nnTripCancelExpense').onclick=()=>{expenseEdit=null;render()};
+      G('nnTripExpenseForm').onsubmit=e=>{
+        e.preventDefault();if(readOnly())return;
+        const date=G('nnTripExpDate').value, amount=Number(G('nnTripExpAmount').value), currency=G('nnTripExpCurrency').value, reason=G('nnTripExpReason').value.trim();
+        if(!date||!(amount>0)||!Number.isFinite(amount)||!currencyNames[currency]||!reason){alert('سمه نېټه، مبلغ، د پیسو ډول او تفصیل ولیکئ.');return}
+        const d=load(), tr=find(d,t.id);if(!tr)return;
+        if(!Array.isArray(tr.expenses))tr.expenses=[];
+        const entry={id:expenseEdit||uid(),date,amount,currency,reason};
+        const idx=tr.expenses.findIndex(x=>x.id===entry.id);
+        if(idx>=0)tr.expenses[idx]=entry;else tr.expenses.push(entry);
+        tr.updatedAt=Date.now();if(save(d)){expenseEdit=null;render()}
+      };
+    }
+    const list=G('nnTripExpenses'), es=(t.expenses||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));
+    if(!es.length)list.innerHTML='<p class="muted">تر اوسه هېڅ مصرف نشته.</p>';
+    es.forEach(e=>{
+      const row=document.createElement('div');row.className='nn-trip-line';
+      row.innerHTML='<div class="nn-trip-title"><b>'+esc(e.reason)+'</b><strong>'+fmt(e.amount)+' '+esc(e.currency)+'</strong></div><div class="nn-trip-date">'+esc(dateLabel(e.date))+'</div>';
+      if(!readOnly()){
+        const actions=document.createElement('div');actions.className='actions nn-trip-actions';
+        actions.appendChild(btn('بدلول',()=>{expenseEdit=e.id;render();G('nnTripExpenseForm').scrollIntoView({block:'nearest'});G('nnTripExpReason').focus()},'secondary'));
+        actions.appendChild(btn('حذف',()=>{if(!confirm('دا مصرف حذف کړئ؟'))return;const d=load(),tr=find(d,t.id);if(!tr)return;tr.expenses=tr.expenses.filter(x=>x.id!==e.id);tr.updatedAt=Date.now();if(save(d)){expenseEdit=null;render()}},'nn-trip-danger'));
+        row.appendChild(actions);
+      }
+      list.appendChild(row);
+    });
+    mediaButtons(G('nnTripMedia'),t);
+  }
+  function showTripEdit(t){
+    const b=G('nnTripRename');b.innerHTML='';
+    if(!tripEdit||readOnly())return;
+    b.innerHTML='<form id="nnTripMetaForm" class="nn-trip-card"><div class="grid"><div><label for="nnTripEditName">د سفر نوم</label><input id="nnTripEditName" required></div><div><label for="nnTripEditDate">د سفر نېټه</label><input id="nnTripEditDate" type="date" required></div></div><div class="actions"><button type="submit" class="gold">خوندي کړئ</button><button type="button" class="secondary" id="nnTripEditCancel">لغوه</button></div></form>';
+    G('nnTripEditName').value=t.name;G('nnTripEditDate').value=t.date;
+    G('nnTripEditCancel').onclick=()=>{tripEdit=false;showTripEdit(t)};
+    G('nnTripMetaForm').onsubmit=e=>{
+      e.preventDefault();if(readOnly())return;
+      const name=G('nnTripEditName').value.trim(),date=G('nnTripEditDate').value;
+      if(!name||!date)return;
+      const d=load(),tr=find(d,t.id);if(!tr)return;
+      tr.name=name;tr.date=date;tr.updatedAt=Date.now();if(save(d)){tripEdit=false;render()}
+    };
+  }
+  function removeTrip(t){
+    if(readOnly())return;
+    const api=window.NN_MEDIA_API;
+    if(api&&api.list('trip',t.id).length){alert('دا سفر عکسونه یا غږونه لري. لومړی یې د اړوندو تڼیو له لارې حذف کړئ.');return}
+    if(!confirm('د «'+t.name+'» سفر او ټول مصرفونه حذف کړئ؟'))return;
+    const d=load(),tr=find(d,t.id);if(!tr)return;
+    tr.deleted=true;tr.expenses=[];tr.updatedAt=Date.now();if(save(d)){selected=null;expenseEdit=null;tripEdit=false;render()}
+  }
+  function open(){ledger.classList.add('nn-trips-open');panel.classList.remove('hide');toggle.textContent='✈ سفرونه — بندول ▲';render()}
+  function close(){ledger.classList.remove('nn-trips-open');panel.classList.add('hide');toggle.textContent='✈ سفرونه';selected=null;expenseEdit=null;tripEdit=false}
+  window.nnTripsToggle=()=>{panel.classList.contains('hide')?open():close()};
+  window.NN_TRIPS_MEDIA_REFRESH=refreshBadges;
+  window.NN_TRIPS_REFRESH=()=>{if(!panel.classList.contains('hide')&&renderedData!==JSON.stringify(load()))render();else refreshBadges()};
+  window.NN_TRIPS_BACKUP=load;
+  window.NN_TRIPS_RESTORE=incoming=>{
+    if(!incoming||!Array.isArray(incoming.trips)||readOnly())return;
+    const d=load();
+    incoming.trips.forEach(t=>{
+      if(!t||typeof t.id!=='string'||typeof t.name!=='string'||!Array.isArray(t.expenses))return;
+      const i=d.trips.findIndex(x=>x.id===t.id);
+      if(i<0)d.trips.push(t);
+      else if(Number(t.updatedAt)>Number(d.trips[i].updatedAt))d.trips[i]=t;
+    });
+    if(save(d))window.NN_TRIPS_REFRESH();
+  };
+  window.addEventListener('storage',e=>{if(e.key===KEY||e.key==='NN_MEDIA_INDEX_V1'||e.key==='NN_MEDIA_PENDING_V1')window.NN_TRIPS_REFRESH()});
+})();
+</script>
+
 </body></html>
